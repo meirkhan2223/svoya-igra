@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Своя игра: культура речи</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: TV quiz show in a classroom — loud, fast, arguments about stress.
+IDEA: the "Своя игра" board: tiles with points that flip open into a question.
+PICTURE: the 5×5 board itself, full width; a tile grows into the question card.
+COLOUR and TYPE: tomato-red stage, white tiles, ink #1b1414, yellow #ffd23f accent; Unbounded 800 + Rubik.
+LAYOUT: setup → board with team bar below → question overlay → final podium.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#e2412c,#4a120c);--bg2:light-dark(#c4321f,#2e0b07);--tile:light-dark(#fff,#fff4ee);--ink:#1b1414;--y:#ffd23f;--ok:#1fb874;--bad:#ff5b5b;--soft:rgba(255,255,255,.78);--line:rgba(255,255,255,.22);--e:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 0%,var(--bg) 45%,var(--bg2));color:#fff;font:16px/1.5 Rubik,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,.u{font-family:Unbounded,Rubik,sans-serif}
+h1,h2{margin:0;font-weight:900;line-height:1.05;text-wrap:balance;text-align:center}
+h1{font-size:clamp(32px,7vw,52px)}h2{font-size:clamp(24px,5vw,38px)}
+p{margin:0}
+#app{position:relative;height:100dvh;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:18px max(4vw,12px);overflow-y:auto;opacity:0;visibility:hidden;transform:scale(.96) translateY(30px);transition:opacity .45s var(--e),transform .6s var(--e),visibility 0s .6s}
+.screen.on{opacity:1;visibility:visible;transform:none;transition-delay:.1s,.1s,0s}
+.screen.gone{transform:scale(1.04) translateY(-30px)}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:700;transition:transform .15s var(--e),background .2s,box-shadow .2s,opacity .3s;touch-action:manipulation}
+button:active{transform:scale(.95)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{min-height:60px;font-family:Unbounded,Rubik;font-size:18px;font-weight:800;background:var(--y);color:var(--ink);box-shadow:0 6px 0 #c99b00;width:min(100%,360px)}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #c99b00}
+.ghost{background:rgba(255,255,255,.14);color:#fff}
+.muted{color:var(--soft);text-align:center;max-width:36em}
+.panel{width:min(100%,560px);background:rgba(0,0,0,.14);border:1px solid var(--line);border-radius:20px;padding:16px}
+.lbl{font-weight:700;font-size:14px;color:var(--soft);margin-bottom:8px}
+.team{display:flex;gap:8px;margin-bottom:8px}
+.team input{flex:1;font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.18);color:#fff;padding:0 14px}
+.team button{width:48px;padding:0;background:rgba(255,255,255,.12);color:#fff;font-size:22px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw{width:56px;height:32px;border-radius:16px;background:rgba(255,255,255,.2);position:relative;padding:0;min-height:32px;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .3s var(--e)}
+.sw.on{background:var(--ok)}.sw.on::after{transform:translateX(24px)}
+.logo{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(80vw,300px)}
+.logo i{aspect-ratio:1.4;background:var(--tile);border-radius:8px;animation:pop .6s var(--e) both;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.logo i.d{background:transparent;border:2px dashed rgba(255,255,255,.4);box-shadow:none}
+.logo i.g{background:var(--y)}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-10deg)}}
+/* board */
+#board{justify-content:flex-start;gap:12px}
+.head{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.head .u{font-weight:800;font-size:clamp(14px,2.4vw,20px)}
+.turn{font-weight:700;background:rgba(0,0,0,.2);padding:8px 14px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turn b{color:var(--y)}
+.grid{width:min(100%,1100px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1vw,12px);flex:1;grid-auto-rows:minmax(48px,1fr);max-height:640px}
+.cat{display:grid;place-items:center;text-align:center;font-family:Unbounded;font-weight:800;font-size:clamp(10px,1.7vw,16px);line-height:1.15;padding:4px;color:#fff}
+.cell{background:var(--tile);color:var(--bg2);border-radius:12px;font-family:Unbounded;font-weight:900;font-size:clamp(16px,3.4vw,36px);box-shadow:0 5px 0 rgba(0,0,0,.2);animation:pop .5s var(--e) both;padding:0}
+.cell:hover{transform:translateY(-3px);box-shadow:0 8px 0 rgba(0,0,0,.2)}
+.cell.used{background:rgba(255,255,255,.08);color:transparent;box-shadow:none;pointer-events:none;transform:scale(.92);transition:.5s var(--e)}
+.cell.used::after{content:attr(data-who);color:rgba(255,255,255,.55);font:500 clamp(9px,1.3vw,13px)/1.2 Rubik;display:block;padding:4px}
+.teams{width:min(100%,1100px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tm{flex:1 1 150px;max-width:260px;background:rgba(0,0,0,.18);border:2px solid transparent;border-radius:16px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;transition:border-color .3s,background .3s,transform .4s var(--e)}
+.tm.act{border-color:var(--y);background:rgba(0,0,0,.3);transform:translateY(-4px)}
+.tm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm .sc{font-family:Unbounded;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;grid-column:1;transition:color .3s}
+.tm .sc.up{animation:bump .6s var(--e);color:var(--ok)}.tm .sc.dn{animation:bump .6s var(--e);color:var(--bad)}
+@keyframes bump{40%{transform:scale(1.3)}}
+.tm button{min-height:36px;width:36px;padding:0;background:rgba(255,255,255,.12);color:#fff;grid-row:1/3}
+/* question */
+.q{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(20,5,3,.55);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.q.on{opacity:1;visibility:visible;transition-delay:0s}
+.qc{width:min(100%,820px);max-height:100%;overflow-y:auto;background:var(--tile);color:var(--ink);border-radius:26px;padding:clamp(18px,4vw,40px);display:grid;gap:18px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.qtop{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.qcat{font-weight:700;color:#8a6f6a;font-size:14px}.qpts{font-family:Unbounded;font-weight:900;font-size:22px;color:#c4321f}
+.ring{position:relative;width:64px;height:64px;flex:none}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}.ring .tr{stroke:#f1e2dd}.ring .pg{stroke:#c4321f;stroke-linecap:round}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 20px Unbounded;font-variant-numeric:tabular-nums}
+.ring.low b{animation:bump 1s infinite;color:var(--bad)}
+.qt{font-family:Unbounded;font-weight:800;font-size:clamp(20px,3.6vw,32px);line-height:1.2;text-wrap:balance}
+.qt em{font-style:normal;background:#fff0b8;padding:0 6px;border-radius:6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.opt{min-height:64px;background:#f6ebe7;color:var(--ink);font-size:clamp(17px,2.4vw,21px);text-align:start;display:flex;align-items:center;gap:12px;border:2px solid transparent;animation:pop .45s var(--e) both}
+.opt span{flex:none;width:30px;height:30px;border-radius:9px;background:#fff;display:grid;place-items:center;font-size:14px;color:#8a6f6a}
+.opt:hover{border-color:#e7c9c0}
+.opt.right{background:var(--ok);color:#fff;animation:right .5s var(--e)}
+.opt.wrong{background:var(--bad);color:#fff;animation:shake .4s}
+.opt.dim{opacity:.35}
+@keyframes right{40%{transform:scale(1.05)}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.exp{background:#f6ebe7;border-radius:16px;padding:14px 16px;display:none}
+.exp.on{display:block;animation:pop .45s var(--e)}
+.exp b{display:block;font-family:Unbounded;margin-bottom:4px}
+.qbtns{display:flex;gap:10px;flex-wrap:wrap}.qbtns button{flex:1}
+.qbtns .ghost{background:#f1e2dd;color:var(--ink)}
+.bonus{position:fixed;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;opacity:0}
+.bonus.on{animation:bon 1.5s var(--e)}
+.bonus div{background:var(--y);color:var(--ink);font:900 clamp(28px,7vw,60px) Unbounded;padding:20px 36px;border-radius:24px;transform:rotate(-4deg);box-shadow:0 10px 0 #c99b00;text-align:center}
+.bonus small{display:block;font:700 16px Rubik}
+@keyframes bon{0%{opacity:0;transform:scale(.4)}20%,75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
+/* final */
+.pod{display:flex;align-items:flex-end;justify-content:center;gap:10px;width:min(100%,560px);min-height:260px}
+.pc{flex:1;display:grid;gap:8px;text-align:center}
+.pc .bar{background:var(--tile);color:var(--bg2);border-radius:14px 14px 4px 4px;display:grid;place-items:center;font:900 26px Unbounded;height:0;transition:height 1.2s var(--e)}
+.pc b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc:first-child .bar{background:var(--y);color:var(--ink)}
+.conf{position:fixed;top:-20px;width:10px;height:16px;pointer-events:none;animation:fall linear forwards;z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.row2{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:min(100%,420px)}.row2 button{flex:1}
+@media(max-width:600px){.tm{flex-basis:120px;padding:6px 8px}.tm .sc{font-size:18px}.cell{border-radius:8px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<section class="screen on" id="setup">
+  <div class="logo" id="logo"></div>
+  <h1>Своя игра</h1>
+  <p class="muted">Русский язык и культура речи: ударение, стили, ошибки, научные жанры, деловая речь. 25 вопросов ≈ 20 минут.</p>
+  <div class="panel"><div class="lbl">Команды</div><div id="teams"></div><button class="ghost" id="addTeam" style="width:100%">+ Добавить команду</button></div>
+  <div class="panel"><div class="tg"><div><b>Минус за ошибку</b><p style="font-size:14px;color:var(--soft)">Как в настоящей «Своей игре»</p></div><button class="sw" id="pen" aria-label="Минус за ошибку"></button></div>
+  <div class="tg" style="margin-top:12px"><div><b>Время на вопрос</b></div><div style="display:flex;gap:6px" id="segT"></div></div></div>
+  <button class="big" id="go">Начать игру</button>
+</section>
+
+<section class="screen" id="board">
+  <div class="head"><span class="u">Своя игра</span><span class="turn" id="turn"></span></div>
+  <div class="grid" id="grid"></div>
+  <div class="teams" id="tbar"></div>
+</section>
+
+<section class="screen" id="final">
+  <h2 id="fWin"></h2>
+  <p class="muted" id="fSub"></p>
+  <div class="pod" id="pod"></div>
+  <div class="row2"><button class="big" id="again">Сыграть ещё</button><button class="ghost" id="menu">Настройки</button></div>
+</section>
+
+</div>
+
+<div class="q" id="q"><div class="qc" id="qc">
+  <div class="qtop"><div><div class="qcat" id="qCat"></div><div class="qpts" id="qPts"></div></div>
+  <div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="pg" id="pg" cx="50" cy="50" r="42" stroke-dasharray="263.9"/></svg><b id="sec"></b></div></div>
+  <div class="qt" id="qT"></div>
+  <div class="opts" id="opts"></div>
+  <div class="exp" id="exp"></div>
+  <div class="qbtns" id="qB"></div>
+</div></div>
+<div class="bonus" id="bonus"><div>Кот в мешке!<small>Двойные очки ×2</small></div></div>
+
+<script>
+{
+const CATS=[
+{n:'Ударение',q:[
+ ['Как правильно?',['звОнит','звонИт'],1,'Глагол «звонить» — ударение на окончании во всех формах: звонИт, звонИшь, звонЯт.'],
+ ['Как правильно?',['тортЫ','тОрты'],1,'В слове «торт» ударение всегда на основе: тОрты, тОртов, к тОртам.'],
+ ['Как правильно?',['дОговор','договОр'],1,'Литературная норма — договОр, договОры. «ДОговор» — разговорный вариант.'],
+ ['Как правильно?',['катАлог','каталОг'],1,'Правильно: каталОг — как диалОг и монолОг.'],
+ ['Где ударение поставлено НЕВЕРНО?',['щавЕль','жалюзИ','красИвее','свеклА'],3,'Правильно: свЁкла. Остальные варианты — норма: щавЕль, жалюзИ, красИвее.']]},
+{n:'Стили речи',q:[
+ ['«Приказываю назначить Иванова И. И. на должность старшего менеджера с 1 декабря».<br>Какой это стиль?',['Разговорный','Официально-деловой','Художественный','Публицистический'],1,'Приказ — жанр официально-делового стиля: стандартные формулы, точность, безличность.'],
+ ['«Фотосинтез — процесс образования органических веществ из углекислого газа и воды на свету».<br>Какой это стиль?',['Научный','Публицистический','Разговорный','Официально-деловой'],0,'Определение термина, точность и логичность — признаки научного стиля.'],
+ ['«Неужели мы и дальше будем молча смотреть, как вырубают наши парки?!»<br>Какой это стиль?',['Научный','Официально-деловой','Публицистический','Художественный'],2,'Призыв, оценка, обращение к обществу — публицистический стиль: он воздействует и убеждает.'],
+ ['Какая черта НЕ свойственна научному стилю?',['Точность','Логичность','Терминологичность','Образность и эмоциональность'],3,'Научный стиль объективен и сдержан. Образность и эмоции — черты художественного и публицистического стилей.'],
+ ['Интервью, репортаж, очерк, фельетон — жанры какого стиля?',['Научного','Публицистического','Официально-делового','Разговорного'],1,'Это жанры публицистики: газеты, журналы, ТВ, интернет-СМИ.']]},
+{n:'Найди ошибку',q:[
+ ['Как правильно?',['<em>одел</em> пальто','<em>надел</em> пальто'],1,'Надеть что-то (на себя): надел пальто. Одеть кого-то: одел ребёнка.'],
+ ['Как правильно?',['<em>представить</em> слово докладчику','<em>предоставить</em> слово докладчику'],1,'Предоставить — дать возможность. Представить — познакомить или показать.'],
+ ['Как правильно?',['<em>эффектное</em> лекарство','<em>эффективное</em> лекарство'],1,'Эффективный — дающий результат. Эффектный — производящий впечатление (эффектное платье).'],
+ ['Где лишнее слово (плеоназм)?',['свободная вакансия','новая вакансия','вакансия менеджера'],0,'Вакансия — это и есть свободная должность. «Свободная вакансия» — масло масляное.'],
+ ['Как правильно?',['согласно <em>приказа</em>','согласно <em>приказу</em>'],1,'«Согласно» требует дательного падежа: согласно чему? — приказу, расписанию, договору.']]},
+{n:'Научные жанры',q:[
+ ['Краткая характеристика книги или статьи: о чём она и кому адресована. Что это?',['Реферат','Аннотация','Рецензия','Конспект'],1,'Аннотация отвечает на вопросы «о чём?» и «для кого?». Обычно 3–5 предложений.'],
+ ['Краткое изложение содержания одного или нескольких источников по теме, с выводами. Что это?',['Тезисы','Аннотация','Реферат','Эссе'],2,'Реферат обобщает источники: тема, содержание, выводы, список литературы.'],
+ ['Отзыв, в котором анализируется и оценивается научная или художественная работа. Что это?',['Рецензия','Аннотация','Резюме','Тезисы'],0,'Рецензия — это обязательно оценка: достоинства, недостатки, вывод.'],
+ ['Кратко сформулированные основные положения доклада или статьи. Что это?',['Конспект','Тезисы','Реферат','Цитата'],1,'Тезисы — главные мысли без подробностей и примеров, часто с нумерацией.'],
+ ['Какая фраза типична для аннотации?',['«Я считаю, что автор неправ»','«Итак, давайте разберёмся!»','«В статье рассматривается…»','«Довожу до вашего сведения»'],2,'Клише аннотации: «В статье рассматривается…», «Автор анализирует…», «Книга адресована…».']]},
+{n:'Деловая речь',q:[
+ ['Документ с просьбой на имя руководителя («Прошу предоставить мне отпуск…»). Что это?',['Заявление','Протокол','Резюме','Приказ'],0,'Заявление — просьба или предложение одного лица организации или руководителю.'],
+ ['Документ, которым один человек уполномочивает другого действовать от его имени. Что это?',['Расписка','Доверенность','Справка','Акт'],1,'Доверенность: «Я, Иванов И. И., доверяю Петрову П. П. получить…».'],
+ ['Краткое описание образования, опыта и навыков при поиске работы. Что это?',['Автобиография','Характеристика','Резюме','Заявление'],2,'Резюме (CV) — кратко, по пунктам, на одну-две страницы.'],
+ ['Какое выражение — клише делового письма?',['«Короче, дело такое»','«Доводим до Вашего сведения»','«Как гром среди ясного неба»','«Душа поёт»'],1,'Деловые клише: «Доводим до Вашего сведения», «В связи с…», «Просим рассмотреть…».'],
+ ['Документ, где сотрудник или студент объясняет причину проступка (например, опоздания). Что это?',['Докладная записка','Объяснительная записка','Служебная записка','Протокол'],1,'Объяснительная записка поясняет причины какого-либо события, чаще нарушения.']]}];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={teams:['Ораторы','Стилисты','Редакторы'],pen:false,time:30};
+try{const v=JSON.parse(localStorage.getItem('svoya-ru')||'null');if(v&&Array.isArray(v.teams))S={...S,...v}}catch(e){}
+const save=()=>{try{localStorage.setItem('svoya-ru',JSON.stringify(S))}catch(e){}};
+
+let ac=null;
+const beep=(f,d=.08,t='sine',v=.07)=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+
+let cur='setup';
+const show=id=>{if(id===cur)return;const a=$(cur),b=$(id);a.classList.remove('on');a.classList.add('gone');setTimeout(()=>a.classList.remove('gone'),650);b.classList.add('on');b.scrollTop=0;cur=id};
+
+/* setup */
+$('logo').innerHTML=Array.from({length:15},(_,i)=>`<i class="${[3,7,11].includes(i)?'d':i===9?'g':''}" style="animation-delay:${i*45}ms"></i>`).join('');
+function renderSetup(){
+ $('teams').innerHTML=S.teams.map((t,i)=>`<div class="team"><input data-i="${i}" value="${esc(t)}" maxlength="22" aria-label="Команда ${i+1}"><button data-x="${i}" aria-label="Удалить" ${S.teams.length<3?'disabled style="opacity:.3"':''}>×</button></div>`).join('');
+ $('addTeam').style.display=S.teams.length>=5?'none':'';
+ $('pen').classList.toggle('on',S.pen);
+ $('segT').innerHTML=[20,30,45].map(t=>`<button data-t="${t}" style="min-height:40px;padding:0 12px;${S.time===t?'background:#fff;color:#c4321f':'background:rgba(255,255,255,.14);color:#fff'}">${t} с</button>`).join('');
+ save();
+}
+$('teams').addEventListener('input',e=>{if(e.target.dataset.i!=null){S.teams[+e.target.dataset.i]=e.target.value;save()}});
+$('teams').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x&&S.teams.length>2){S.teams.splice(+x.dataset.x,1);renderSetup()}});
+$('addTeam').onclick=()=>{S.teams.push(['Филологи','Грамотеи','Лингвисты'][S.teams.length%3]);renderSetup()};
+$('pen').onclick=()=>{S.pen=!S.pen;renderSetup()};
+$('segT').onclick=e=>{const b=e.target.closest('[data-t]');if(b){S.time=+b.dataset.t;renderSetup()}};
+
+/* game */
+let G=null;
+function newGame(){
+ const cells=[];CATS.forEach((c,ci)=>c.q.forEach((_,qi)=>cells.push(ci+'-'+qi)));
+ const bonus=new Set();while(bonus.size<2){const ci=Math.random()*5|0,qi=1+(Math.random()*4|0);bonus.add(ci+'-'+qi)}
+ G={teams:S.teams.map((n,i)=>({n:n.trim()||'Команда '+(i+1),s:0})),ti:0,used:{},bonus,left:25};
+ renderBoard();show('board');beep(523);setTimeout(()=>beep(784,.15),120);
+}
+$('go').onclick=newGame;
+function renderBoard(){
+ let h=CATS.map(c=>`<div class="cat">${c.n}</div>`).join('');
+ for(let qi=0;qi<5;qi++)for(let ci=0;ci<5;ci++){const k=ci+'-'+qi,u=G.used[k];
+  h+=`<button class="cell ${u?'used':''}" data-k="${k}" data-who="${u?esc(u):''}" style="animation-delay:${(qi*5+ci)*25}ms" aria-label="${CATS[ci].n}, ${(qi+1)*100}">${(qi+1)*100}</button>`}
+ $('grid').innerHTML=h;renderTeams();
+}
+function renderTeams(fx){
+ $('turn').innerHTML='Выбирает: <b>'+esc(G.teams[G.ti].n)+'</b>';
+ $('tbar').innerHTML=G.teams.map((t,i)=>`<div class="tm ${i===G.ti?'act':''}"><b>${esc(t.n)}</b><button data-a="${i}" data-d="-100" aria-label="Минус 100">−</button><button data-a="${i}" data-d="100" aria-label="Плюс 100">+</button><span class="sc ${fx&&fx.i===i?fx.c:''}">${t.s}</span></div>`).join('');
+}
+$('tbar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.a,d=+b.dataset.d;G.teams[i].s+=d;renderTeams({i,c:d>0?'up':'dn'})};
+$('grid').onclick=e=>{const c=e.target.closest('.cell');if(c&&!c.classList.contains('used'))openQ(c)};
+
+/* question */
+let Q=null,raf=0;
+function openQ(cell){
+ const [ci,qi]=cell.dataset.k.split('-').map(Number),[t,opts,ans,ex]=CATS[ci].q[qi];
+ const x2=G.bonus.has(cell.dataset.k);
+ Q={k:cell.dataset.k,ci,qi,ans,pts:(qi+1)*100*(x2?2:1),done:false,cell};
+ $('qCat').textContent=CATS[ci].n+(x2?' · кот в мешке':'');
+ $('qPts').textContent=Q.pts+(x2?' (×2)':'');
+ $('qT').innerHTML=t;
+ $('opts').innerHTML=opts.map((o,i)=>`<button class="opt" data-i="${i}" style="animation-delay:${200+i*70}ms"><span>${i+1}</span>${o}</button>`).join('');
+ $('exp').className='exp';$('exp').innerHTML='<b>'+(opts[ans].replace(/<[^>]+>/g,''))+'</b>'+ex;
+ $('qB').innerHTML='';$('ring').style.visibility='visible';
+ const go=()=>{
+  $('q').classList.add('on');
+  const r=cell.getBoundingClientRect(),qc=$('qc'),R=qc.getBoundingClientRect();
+  try{qc.animate([{transform:`translate(${r.left+r.width/2-(R.left+R.width/2)}px,${r.top+r.height/2-(R.top+R.height/2)}px) scale(${r.width/R.width},${r.height/R.height})`,opacity:.4,borderRadius:'60px'},{transform:'none',opacity:1,borderRadius:'26px'}],{duration:550,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(e){}
+  beep(660,.12,'triangle');startTimer();
+ };
+ if(x2){const b=$('bonus');b.classList.remove('on');void b.offsetWidth;b.classList.add('on');beep(392,.15,'square',.05);setTimeout(()=>beep(784,.3,'square',.05),180);setTimeout(go,1300)}else go();
+}
+function startTimer(){
+ const dur=S.time*1000,t0=performance.now();let last=-1;cancelAnimationFrame(raf);
+ const tick=now=>{if(!Q||Q.done)return;const left=Math.max(0,dur-(now-t0)),s=Math.ceil(left/1000);
+  $('pg').style.strokeDashoffset=263.9*(1-left/dur);
+  if(s!==last){last=s;$('sec').textContent=s;$('ring').classList.toggle('low',s<=5);if(s<=5&&s>0)beep(1000,.05,'square',.03)}
+  if(left<=0){answer(-1);return}raf=requestAnimationFrame(tick)};
+ raf=requestAnimationFrame(tick);
+}
+function answer(i){
+ if(!Q||Q.done)return;Q.done=true;cancelAnimationFrame(raf);
+ const bs=[...$('opts').children],ok=i===Q.ans,team=G.teams[G.ti];
+ bs.forEach((b,j)=>{b.style.animationDelay='0ms';b.classList.add(j===Q.ans?'right':j===i?'wrong':'dim')});
+ $('ring').style.visibility='hidden';$('exp').classList.add('on');
+ let d=0;if(ok)d=Q.pts;else if(i>=0&&S.pen)d=-Q.pts;
+ Q.res={d,ok};
+ if(ok){[523,659,784].forEach((f,k)=>setTimeout(()=>beep(f,.15,'triangle'),k*90))}else beep(180,.35,'sawtooth',.05);
+ const msg=ok?`Верно! «${esc(team.n)}» +${d}`:i<0?'Время вышло!':`Неверно${d?' — «'+esc(team.n)+'» '+d:''}`;
+ $('qB').innerHTML=`<p style="flex:1 1 100%;font:800 18px Unbounded;color:${ok?'var(--ok)':'var(--bad)'}">${msg}</p><button class="big" id="qNext" style="width:auto">Дальше →</button>`;
+ $('qNext').focus({preventScroll:true});
+ $('qNext').onclick=closeQ;
+}
+$('opts').onclick=e=>{const b=e.target.closest('.opt');if(b)answer(+b.dataset.i)};
+function closeQ(){
+ const {d,ok}=Q.res,team=G.teams[G.ti];team.s+=d;
+ G.used[Q.k]=ok?team.n:'—';G.left--;
+ const prev=G.ti;if(!ok)G.ti=(G.ti+1)%G.teams.length; /* верно — команда выбирает снова */
+ $('q').classList.remove('on');
+ Q.cell.classList.add('used');Q.cell.dataset.who=G.used[Q.k];
+ renderTeams(d?{i:prev,c:d>0?'up':'dn'}:null);
+ Q=null;
+ if(!G.left)setTimeout(finish,700);
+}
+document.addEventListener('keydown',e=>{
+ if(Q&&!Q.done&&/^[1-4]$/.test(e.key)){const n=+e.key-1;if(n<$('opts').children.length)answer(n)}
+ else if(Q&&Q.done&&(e.key==='Enter'||e.key===' ')){e.preventDefault();closeQ()}
+});
+
+/* final */
+function finish(){
+ const s=G.teams.map((t,i)=>({...t,i})).sort((a,b)=>b.s-a.s);
+ const tie=s.length>1&&s[0].s===s[1].s;
+ $('fWin').textContent=tie?'Ничья!':'Победа: «'+s[0].n+'»';
+ $('fSub').textContent=tie?'У лидеров поровну — '+s[0].s+' очков. Нужен дополнительный вопрос!':s[0].s+' очков. Поздравляем, вы — мастера культуры речи!';
+ const max=Math.max(1,...s.map(t=>Math.abs(t.s)));
+ $('pod').innerHTML=s.map((t,k)=>`<div class="pc"><b>${k+1}. ${esc(t.n)}</b><div class="bar" data-h="${40+Math.max(0,t.s)/max*180}">${t.s}</div></div>`).join('');
+ show('final');
+ setTimeout(()=>$('pod').querySelectorAll('.bar').forEach(b=>b.style.height=b.dataset.h+'px'),300);
+ [523,659,784,1046].forEach((f,k)=>setTimeout(()=>beep(f,.25,'triangle'),k*150));
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const cs=['#ffd23f','#fff','#1fb874','#ff9f8a','#7fd0ff'];for(let i=0;i<100;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=cs[i%5];c.style.animationDuration=2+Math.random()*2.5+'s';c.style.animationDelay=Math.random()*.8+'s';if(Math.random()<.4)c.style.borderRadius='50%';document.body.appendChild(c);setTimeout(()=>c.remove(),5500)}}
+}
+$('again').onclick=newGame;
+$('menu').onclick=()=>{renderSetup();show('setup')};
+renderSetup();
+}
+</script>
+</body>
+</html>
