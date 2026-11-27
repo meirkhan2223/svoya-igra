@@ -63,13 +63,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
 .teams{width:min(100%,1100px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .tm{flex:1 1 150px;max-width:260px;background:rgba(0,0,0,.18);border:2px solid transparent;border-radius:16px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;transition:border-color .3s,background .3s,transform .4s var(--e)}
 .tm.act{border-color:var(--y);background:rgba(0,0,0,.3);transform:translateY(-4px)}
-.tm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text;border-bottom:1px dashed rgba(255,255,255,.35)}
+.tm{cursor:pointer}.tm b{grid-column:1;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text;border-bottom:1px dashed rgba(255,255,255,.35)}
 .tm input{font:inherit;font-weight:700;width:100%;min-height:32px;border-radius:8px;border:2px solid var(--y);background:rgba(0,0,0,.3);color:#fff;padding:0 8px}
 .hint{font-size:13px;color:var(--soft);text-align:center}
-.tm .sc{font-family:Unbounded;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;grid-column:1;transition:color .3s}
+.tm .sc{font-family:Unbounded;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;grid-column:1;grid-row:2;transition:color .3s}
 .tm .sc.up{animation:bump .6s var(--e);color:var(--ok)}.tm .sc.dn{animation:bump .6s var(--e);color:var(--bad)}
 @keyframes bump{40%{transform:scale(1.3)}}
-.tm button{min-height:36px;width:36px;padding:0;background:rgba(255,255,255,.12);color:#fff;grid-row:1/3}
+.tm button{min-height:36px;width:36px;padding:0;background:rgba(255,255,255,.12);color:#fff;grid-row:1/3}.tm button[data-d='-100']{grid-column:2}.tm button[data-d='100']{grid-column:3}
 /* question */
 .q{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(20,5,3,.55);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 .q.on{opacity:1;visibility:visible;transition-delay:0s}
@@ -124,6 +124,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
   <div class="panel"><div class="lbl">Команды</div><div id="teams"></div><button class="ghost" id="addTeam" style="width:100%">+ Добавить команду</button></div>
   <div class="panel"><div class="tg"><div><b>Минус за ошибку</b><p style="font-size:14px;color:var(--soft)">Как в настоящей «Своей игре»</p></div><button class="sw" id="pen" aria-label="Минус за ошибку"></button></div>
   <div class="tg" style="margin-top:12px"><div><b>Время на вопрос</b></div><div style="display:flex;gap:6px" id="segT"></div></div></div>
+  <button class="big" id="resume" style="display:none"></button>
   <button class="big" id="go">Начать игру</button>
 </section>
 
@@ -131,7 +132,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
   <div class="head"><span class="u">Своя игра</span><span class="turn" id="turn"></span></div>
   <div class="grid" id="grid"></div>
   <div class="teams" id="tbar"></div>
-  <p class="hint">Нажмите на название команды, чтобы переименовать · «+» и «−» меняют счёт на 100</p>
+  <p class="hint">Нажмите на карточку команды, чтобы передать ей ход · на название — переименовать · «+» и «−» меняют счёт на 100</p>
 </section>
 
 <section class="screen" id="final">
@@ -204,10 +205,12 @@ $('logo').innerHTML=Array.from({length:15},(_,i)=>`<i class="${[3,7,11].includes
 function renderSetup(){
  $('teams').innerHTML=S.teams.map((t,i)=>`<div class="team"><input data-i="${i}" value="${esc(t)}" maxlength="22" aria-label="Команда ${i+1}"><button data-x="${i}" aria-label="Удалить" ${S.teams.length<3?'disabled style="opacity:.3"':''}>×</button></div>`).join('');
  $('addTeam').style.display=S.teams.length>=5?'none':'';
- $('pen').classList.toggle('on',S.pen);
+ $('pen').classList.toggle('on',S.pen);const sg=savedGame();$('resume').style.display=sg?'':'none';if(sg)$('resume').textContent='Продолжить игру (осталось вопросов: '+sg.left+')';
  $('segT').innerHTML=[20,30,45].map(t=>`<button data-t="${t}" style="min-height:40px;padding:0 12px;${S.time===t?'background:#fff;color:#c4321f':'background:rgba(255,255,255,.14);color:#fff'}">${t} с</button>`).join('');
  save();
 }
+function savedGame(){try{const v=JSON.parse(localStorage.getItem('svoya-game')||'null');if(v&&v.left>0&&Array.isArray(v.teams)){v.bonus=new Set(v.bonus);return v}}catch(e){}return null}
+$('resume').onclick=()=>{const v=savedGame();if(v){G=v;renderBoard();show('board')}};
 $('teams').addEventListener('input',e=>{if(e.target.dataset.i!=null){S.teams[+e.target.dataset.i]=e.target.value;save()}});
 $('teams').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x&&S.teams.length>2){S.teams.splice(+x.dataset.x,1);renderSetup()}});
 $('addTeam').onclick=()=>{S.teams.push(['Филологи','Грамотеи','Лингвисты'][S.teams.length%3]);renderSetup()};
@@ -229,11 +232,12 @@ function renderBoard(){
   h+=`<button class="cell ${u?'used':''}" data-k="${k}" data-who="${u?esc(u):''}" style="animation-delay:${(qi*5+ci)*25}ms" aria-label="${CATS[ci].n}, ${(qi+1)*100}">${(qi+1)*100}</button>`}
  $('grid').innerHTML=h;renderTeams();
 }
-function renderTeams(fx){
- $('turn').innerHTML='Выбирает: <b>'+esc(G.teams[G.ti].n)+'</b>';
- $('tbar').innerHTML=G.teams.map((t,i)=>`<div class="tm ${i===G.ti?'act':''}"><b data-r="${i}" title="Нажмите, чтобы переименовать">${esc(t.n)}</b><button data-a="${i}" data-d="-100" aria-label="Минус 100">−</button><button data-a="${i}" data-d="100" aria-label="Плюс 100">+</button><span class="sc ${fx&&fx.i===i?fx.c:''}">${t.s}</span></div>`).join('');
+function saveG(){try{localStorage.setItem('svoya-game',JSON.stringify({...G,bonus:[...G.bonus]}))}catch(e){}}
+function renderTeams(fx){saveG();
+ $('turn').innerHTML='Отвечает: <b>'+esc(G.teams[G.ti].n)+'</b>';
+ $('tbar').innerHTML=G.teams.map((t,i)=>`<div class="tm ${i===G.ti?'act':''}" data-t="${i}"><b data-r="${i}" title="Нажмите, чтобы переименовать">${esc(t.n)}</b><button data-a="${i}" data-d="-100" aria-label="Минус 100">−</button><button data-a="${i}" data-d="100" aria-label="Плюс 100">+</button><span class="sc ${fx&&fx.i===i?fx.c:''}">${t.s}</span></div>`).join('');
 }
-$('tbar').onclick=e=>{const r=e.target.closest('[data-r]');if(r){rename(+r.dataset.r,r);return}const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.a,d=+b.dataset.d;G.teams[i].s+=d;renderTeams({i,c:d>0?'up':'dn'})};
+$('tbar').onclick=e=>{const r=e.target.closest('[data-r]');if(r){rename(+r.dataset.r,r);return}const b=e.target.closest('[data-a]');if(!b){const c=e.target.closest('.tm');if(c){G.ti=+c.dataset.t;renderTeams();beep(600,.06)}return}const i=+b.dataset.a,d=+b.dataset.d;G.teams[i].s+=d;renderTeams({i,c:d>0?'up':'dn'})};
 function rename(i,el){
  const inp=document.createElement('input');inp.value=G.teams[i].n;inp.maxLength=22;inp.setAttribute('aria-label','Новое название');
  el.replaceWith(inp);inp.focus();inp.select();let done=false;
@@ -288,12 +292,12 @@ $('opts').onclick=e=>{const b=e.target.closest('.opt');if(b)answer(+b.dataset.i)
 function closeQ(){
  const {d,ok}=Q.res,team=G.teams[G.ti];team.s+=d;
  G.used[Q.k]=ok?team.n:'—';G.left--;
- const prev=G.ti;if(!ok)G.ti=(G.ti+1)%G.teams.length; /* верно — команда выбирает снова */
+ const prev=G.ti;G.ti=(G.ti+1)%G.teams.length; /* ход всегда переходит к следующей команде */
  $('q').classList.remove('on');
  Q.cell.classList.add('used');Q.cell.dataset.who=G.used[Q.k];
  renderTeams(d?{i:prev,c:d>0?'up':'dn'}:null);
  Q=null;
- if(!G.left)setTimeout(finish,700);
+ if(!G.left){try{localStorage.removeItem('svoya-game')}catch(e){}setTimeout(finish,700)}
 }
 document.addEventListener('keydown',e=>{
  if(Q&&!Q.done&&/^[1-4]$/.test(e.key)){const n=+e.key-1;if(n<$('opts').children.length)answer(n)}
