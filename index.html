@@ -63,7 +63,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
 .teams{width:min(100%,1100px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .tm{flex:1 1 150px;max-width:260px;background:rgba(0,0,0,.18);border:2px solid transparent;border-radius:16px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;transition:border-color .3s,background .3s,transform .4s var(--e)}
 .tm.act{border-color:var(--y);background:rgba(0,0,0,.3);transform:translateY(-4px)}
-.tm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text;border-bottom:1px dashed rgba(255,255,255,.35)}
+.tm input{font:inherit;font-weight:700;width:100%;min-height:32px;border-radius:8px;border:2px solid var(--y);background:rgba(0,0,0,.3);color:#fff;padding:0 8px}
+.hint{font-size:13px;color:var(--soft);text-align:center}
 .tm .sc{font-family:Unbounded;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;grid-column:1;transition:color .3s}
 .tm .sc.up{animation:bump .6s var(--e);color:var(--ok)}.tm .sc.dn{animation:bump .6s var(--e);color:var(--bad)}
 @keyframes bump{40%{transform:scale(1.3)}}
@@ -129,6 +131,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offs
   <div class="head"><span class="u">Своя игра</span><span class="turn" id="turn"></span></div>
   <div class="grid" id="grid"></div>
   <div class="teams" id="tbar"></div>
+  <p class="hint">Нажмите на название команды, чтобы переименовать · «+» и «−» меняют счёт на 100</p>
 </section>
 
 <section class="screen" id="final">
@@ -228,9 +231,16 @@ function renderBoard(){
 }
 function renderTeams(fx){
  $('turn').innerHTML='Выбирает: <b>'+esc(G.teams[G.ti].n)+'</b>';
- $('tbar').innerHTML=G.teams.map((t,i)=>`<div class="tm ${i===G.ti?'act':''}"><b>${esc(t.n)}</b><button data-a="${i}" data-d="-100" aria-label="Минус 100">−</button><button data-a="${i}" data-d="100" aria-label="Плюс 100">+</button><span class="sc ${fx&&fx.i===i?fx.c:''}">${t.s}</span></div>`).join('');
+ $('tbar').innerHTML=G.teams.map((t,i)=>`<div class="tm ${i===G.ti?'act':''}"><b data-r="${i}" title="Нажмите, чтобы переименовать">${esc(t.n)}</b><button data-a="${i}" data-d="-100" aria-label="Минус 100">−</button><button data-a="${i}" data-d="100" aria-label="Плюс 100">+</button><span class="sc ${fx&&fx.i===i?fx.c:''}">${t.s}</span></div>`).join('');
 }
-$('tbar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.a,d=+b.dataset.d;G.teams[i].s+=d;renderTeams({i,c:d>0?'up':'dn'})};
+$('tbar').onclick=e=>{const r=e.target.closest('[data-r]');if(r){rename(+r.dataset.r,r);return}const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.a,d=+b.dataset.d;G.teams[i].s+=d;renderTeams({i,c:d>0?'up':'dn'})};
+function rename(i,el){
+ const inp=document.createElement('input');inp.value=G.teams[i].n;inp.maxLength=22;inp.setAttribute('aria-label','Новое название');
+ el.replaceWith(inp);inp.focus();inp.select();let done=false;
+ const ok=()=>{if(done)return;done=true;const v=inp.value.trim();if(v)G.teams[i].n=v;renderTeams()};
+ inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')ok();if(e.key==='Escape'){done=true;renderTeams()}});
+ inp.addEventListener('blur',ok);
+}
 $('grid').onclick=e=>{const c=e.target.closest('.cell');if(c&&!c.classList.contains('used'))openQ(c)};
 
 /* question */
